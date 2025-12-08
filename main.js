@@ -133,8 +133,9 @@ function tryMove(step) {
   if (!isWall(px, ny)) py = ny;
 }
 
-function recordEvent(text) {
-  inputLog.push(`${new Date().toISOString()} ${text}`);
+function recordEvent(text, buf) {
+  const bytes = buf ? ` | bytes ${Array.from(buf).join(' ')}` : '';
+  inputLog.push(`${new Date().toISOString()} ${text}${bytes}`);
   if (inputLog.length > MAX_INPUT_LOG) inputLog = inputLog.slice(-MAX_INPUT_LOG);
   const now = Date.now();
   if (now - lastLogWrite > 200) {
@@ -148,7 +149,7 @@ function handleInput(buf) {
   // Debug: log raw input to stderr with ESC visible.
   fs.writeSync(2, str.replace(/\x1b/g, '<ESC>') + '\n');
   lastEvent = str.replace(/\x1b/g, '<ESC>').trim();
-  recordEvent(lastEvent || '(empty)');
+  recordEvent(lastEvent || '(empty)', buf);
   // Try mouse first (xterm SGR: \x1b[<btn;x;yM/m)
   if (parseMouse(str)) return;
 
@@ -193,14 +194,17 @@ function parseMouse(str) {
 }
 
 function setupInput() {
-  if (process.stdin.isTTY) process.stdin.setRawMode(true);
+  if (process.stdin.isTTY) {
+    process.stdin.setEncoding('utf8');
+    process.stdin.setRawMode(true);
+    process.stdout.write(MOUSE_ON);
+  }
   process.stdin.resume();
   process.stdin.on('data', handleInput);
 }
 
 function main() {
   process.stdout.write(ALT_SCREEN_ON + CLEAR + HIDE_CURSOR);
-  if (process.stdin.isTTY) process.stdout.write(MOUSE_ON);
   setupInput();
   setInterval(render, 1000 / 60);
   setInterval(updateHud, 500);
